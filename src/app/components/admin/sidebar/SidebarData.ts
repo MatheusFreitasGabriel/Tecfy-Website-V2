@@ -7,6 +7,7 @@ import {
   FaHouse,
   FaLaptopCode,
   FaListCheck,
+  FaRobot,
   FaUserPlus,
 } from "react-icons/fa6";
 
@@ -38,6 +39,13 @@ export const sidebarBlocks: SidebarBlock[] = [
         href: "/",
         icon: FaHouse,
         keywords: ["inicio", "home", "painel", "visao geral"],
+      },
+      {
+        label: "Assistente",
+        description: "Chat com IA: relatórios e consultas do CRM",
+        href: "/assistente",
+        icon: FaRobot,
+        keywords: ["ia", "ai", "chat", "claude", "relatorios", "perguntar"],
       },
     ],
   },

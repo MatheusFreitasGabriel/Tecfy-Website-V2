@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { FaBuilding, FaCheck, FaCopy, FaEnvelope, FaHandshake, FaUser, FaUserCheck, FaWhatsapp, FaXmark } from "react-icons/fa6";
+import { FaBuilding, FaCheck, FaCopy, FaEnvelope, FaHandshake, FaUser, FaUserCheck, FaWhatsapp, FaXmark, FaRobot } from "react-icons/fa6";
 import { leadQualifications, leadSources, leadStages, leadStatuses } from "@/lib/admin/crm/options";
 import type { LeadEmailRow, LeadNoteRow, LeadRow } from "@/lib/admin/crm/types";
 
@@ -337,6 +337,12 @@ export default function LeadDetailsDrawer({
         </div>
 
         <footer className="flex shrink-0 flex-col-reverse gap-3 border-t border-admin-divider px-7 py-5 sm:flex-row sm:justify-end">
+          <Link
+            href={`${basePath}/assistente?pergunta=${encodeURIComponent(`Analise o lead "${lead.title}" (id ${lead.id}): histórico, notas e situação. Sugira o próximo passo e escreva uma mensagem de follow-up.`)}`}
+            className="inline-flex items-center gap-2 self-center text-xs font-semibold text-admin-text-label hover:text-white hover:underline"
+          >
+            <FaRobot aria-hidden className="h-3 w-3" /> Perguntar à IA
+          </Link>
           {lead.deal_id ? (
             <Link href={`${basePath}/negociacoes/${lead.deal_id}`} className="inline-flex items-center gap-2 self-center text-xs font-semibold text-admin-tip-title hover:underline sm:mr-auto">
               <FaHandshake aria-hidden className="h-3 w-3" /> Já convertido · abrir negociação

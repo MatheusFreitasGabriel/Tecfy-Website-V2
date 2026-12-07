@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FaArrowLeft, FaArrowRightArrowLeft, FaBuilding, FaCheck, FaChevronRight, FaEllipsis, FaPause, FaPen, FaPlay, FaPlus, FaRotateLeft, FaTrash, FaTrophy, FaUser, FaXmark } from "react-icons/fa6";
+import { FaArrowLeft, FaArrowRightArrowLeft, FaBuilding, FaCheck, FaChevronRight, FaEllipsis, FaPause, FaPen, FaPlay, FaPlus, FaRotateLeft, FaTrash, FaTrophy, FaUser, FaXmark, FaRobot } from "react-icons/fa6";
 import { dealOrigins, lostReasons } from "@/lib/admin/crm/options";
 import type { AdminUserOption, Board, DealDetail, DealFileRow, DealHistoryRow, MessageTemplate, Pipeline, TaskRow } from "@/lib/admin/crm/types";
 import type { DealChanges } from "@/lib/admin/crm/dealValidation";
@@ -295,6 +295,12 @@ export default function DealDetailView(props: DealDetailViewProps) {
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-3">
+          <Link
+            href={`${basePath}/assistente?pergunta=${encodeURIComponent(`Analise a negociação "${deal.title}" (id ${deal.id}): histórico, tarefas e situação. Quais os riscos e o próximo passo? Escreva uma mensagem de follow-up.`)}`}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-admin-button-border px-6 text-sm font-semibold text-text-primary transition-colors hover:border-white/60 hover:bg-white/5"
+          >
+            <FaRobot aria-hidden className="h-3.5 w-3.5" /> Perguntar à IA
+          </Link>
           <Button variant="secondary" icon={FaPlus} onClick={() => setModal({ kind: "task" })}>
             Criar tarefa
           </Button>

@@ -251,6 +251,36 @@ the 409 branch in `Form.tsx` is now unused).
   Product page "Visão geral" = pure `crm/productAnalytics.ts` (contracts + website leads where `interest_plan` == product name).
 - Don't seed or edit `products` data from scripts — the user manages the catalog through the Produtos screen.
 
+### AI assistant (`/assistente`)
+- Chat with Claude inside the admin (`src/lib/admin/ai/`, UI in `components/admin/assistant/`, routes `…/api/ai/*`). Server-only
+  `ANTHROPIC_API_KEY`; `@anthropic-ai/sdk` Messages API, **manual tool loop** with streaming (`loop.ts`), NDJSON to the browser
+  (`chatTypes.ts` `StreamEvent`). The client sends only the new message; history lives in Firestore.
+- 3 strengths (`models.ts`): fraco = `claude-haiku-5-5`, medio = `claude-sonnet-5-5` (default), forte = `claude-opus-5-5`, plus the
+  US$ price table used for cost. Medio/forte send server-side `fallbacks: "default"`.
+- Storage per user, no composite indexes: `ai_users/{uid}` (`settings`), `…/conversations/{id}` + `messages/{seq}` (exact API content
+  as JSON), `…/usage/{AAAA-MM-DD}`, `w_{monday}`, `m_{AAAA-MM}` (cost + calls per strength), `…/memories`, `…/actions`;
+  `ai_usage_global/{day}`.
+- **History is append-only and the system prompt is frozen at conversation creation** (`systemPrompt.ts`, memories included); date/time
+  goes in a `<contexto>` block at the start of each user message. Editing old messages, the system or the tool set mid-conversation
+  breaks prompt caching and preserved thinking (requests also send `prefix_mismatch_behavior: "drop_block"`). Tool order in
+  `tools/registry.ts` is fixed for the same reason. The only allowed rewrite is **cutting the tail**: edit/regenerate send
+  `replace_from` (seq of a user message) → `truncateConversation` deletes it and everything after (the prefix stays identical).
+- **Spend limits (R$)** per user: day `AI_DAILY_LIMIT_BRL` (default 5), week `AI_WEEKLY_LIMIT_BRL` (default 7×), month
+  `AI_MONTHLY_LIMIT_BRL` (default 30×); users can only lower them (Configurações). Optional `AI_GLOBAL_DAILY_LIMIT_BRL`; `AI_USD_BRL`
+  (default 6). Every API call's cost is added immediately (`recordUsage`) and checked before each call; `max_tokens` is capped to the
+  smallest remaining budget. Usage icon in the composer (`UsagePopover`) shows day/week/month + per-strength. Rate limit
+  `hitKey(aiUserKey(uid))` 30 msgs/10 min.
+- Read tools: `tools/read.ts` (over the `getCached*` caches + `dashboardMetrics`). Write tools (`tools/write.ts` + `tools/update.ts`:
+  create/update leads, convert, notes, tasks, deals, contacts, companies, link, templates, e-mail, memory suggestion) NEVER write: they
+  validate with the screens' validators and create a pending proposal `ai_users/{uid}/actions/{id}` (30 min TTL, ≤25 items) shown as
+  `ActionCard`. Only `POST …/api/ai/actions/[id]` (`decideAction`, user click) executes, as the user, through the existing `crm/*`
+  functions; `pending→executing` is a transaction. The outcome reaches the model in `<resultado_das_propostas>` on the next user message
+  (`takeActionReports`). `preparar_whatsapp` is display-only (`ready`, wa.me link). Never allowed: delete, won/lost, contracts,
+  products, pipelines. Tool results are untrusted data (lead text comes from the public form).
+- Memories (`memories.ts`, ≤50 × 300 chars) and settings live at `/assistente/configuracoes`; the AI can only *suggest* a memory.
+- Answers render with `assistant/Markdown.tsx` (React elements, no HTML; only internal `/…` links are clickable; tables get Copiar/
+  Baixar CSV). "Perguntar à IA" (lead drawer, deal page) opens `/assistente?pergunta=…` prefilled, never auto-sent.
+
 ### Theming (Tailwind v4, CSS-first)
 There is **no `tailwind.config.js`**. All design tokens are CSS variables defined in
 `src/styles/globals.css`: raw values in `:root`, then re-exported to Tailwind via the `@theme`

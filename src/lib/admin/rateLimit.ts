@@ -52,15 +52,26 @@ function expiresAt(now: number) {
 }
 
 /** Registra a requisição do IP e diz se ele pode prosseguir (não bloqueado e dentro do teto). */
-export async function hitIp(ip: string): Promise<boolean> {
-  const ref = docRef(ipKey(ip));
+export function hitIp(ip: string): Promise<boolean> {
+  return hitKey(ipKey(ip), IP_BURST);
+}
+
+/** Chave do limite de uso do assistente de IA por usuário. */
+export const aiUserKey = (uid: string) => `aiuser_${hash(uid)}`;
+
+/**
+ * Janela deslizante genérica: registra a requisição em `key` e diz se pode prosseguir
+ * (chave não bloqueada e no máximo `max` requisições em `windowMs`).
+ */
+export async function hitKey(key: string, limit: { max: number; windowMs: number }): Promise<boolean> {
+  const ref = docRef(key);
   const now = Date.now();
   return getAdminDb().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = (snap.data() ?? {}) as LimitDoc;
     if ((data.locked_until ?? 0) > now) return false;
-    const requests = (data.requests ?? []).filter((ts) => now - ts < IP_BURST.windowMs);
-    if (requests.length >= IP_BURST.max) return false;
+    const requests = (data.requests ?? []).filter((ts) => now - ts < limit.windowMs);
+    if (requests.length >= limit.max) return false;
     requests.push(now);
     tx.set(ref, { requests, updated_at: now, expires_at: expiresAt(now) }, { merge: true });
     return true;
