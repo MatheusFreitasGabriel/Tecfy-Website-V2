@@ -7,6 +7,7 @@ import { maskCep, maskCnpj, maskPhoneNumber } from "@/utils/masks";
 import Button from "../form/Button";
 import { Field, Select, TextArea, TextInput } from "../form/Field";
 import Modal from "../form/Modal";
+import SearchableSelect from "../form/SearchableSelect";
 
 interface CreateCompanyModalProps {
   initial: CompanyForm;
@@ -119,12 +120,13 @@ export default function CreateCompanyModal({ initial, onClose, onSubmit, mode = 
 
         <Field label="Segmento" error={errors.segment} className="sm:col-span-3">
           {(p) => (
-            <Select
+            <SearchableSelect
               {...p}
               options={companySegments.options}
               placeholder="Não definido"
+              searchPlaceholder="Buscar segmento (ex.: advocacia)"
               value={form.segment}
-              onChange={(e) => set("segment", e.target.value)}
+              onChange={(value) => set("segment", value)}
             />
           )}
         </Field>

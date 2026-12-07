@@ -2,10 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { FaArrowDown, FaArrowUp, FaCircleInfo, FaWhatsapp } from "react-icons/fa6";
-import type { LeadQualification } from "@/lib/admin/crm/options";
+import type { LeadQualification, LeadStage } from "@/lib/admin/crm/options";
 import type { LeadRow } from "@/lib/admin/crm/types";
 import Tooltip from "../form/Tooltip";
-import { LeadStatusIcon, QualificationSelect, StageLabel, formatDate } from "./leadVisuals";
+import { LeadStatusIcon, QualificationSelect, StageSelect, formatDate } from "./leadVisuals";
 
 interface LeadsTableProps {
   rows: LeadRow[];
@@ -17,6 +17,7 @@ interface LeadsTableProps {
   dateSort: "desc" | "asc" | null;
   onToggleDateSort: () => void;
   onQualificationChange: (id: string, value: LeadQualification) => void;
+  onStageChange: (id: string, value: LeadStage) => void;
   /** Leads com gravação em andamento (select desabilitado). */
   pending: Set<string>;
   onOpenDetails: (id: string) => void;
@@ -63,6 +64,7 @@ export default function LeadsTable({
   dateSort,
   onToggleDateSort,
   onQualificationChange,
+  onStageChange,
   pending,
   onOpenDetails,
   onWhatsApp,
@@ -86,7 +88,7 @@ export default function LeadsTable({
             </th>
             <th scope="col" className={th}>Lead / responsável</th>
             <th scope="col" className={`${th} w-[152px]`}>Qualificação</th>
-            <th scope="col" className={th}>Etapa</th>
+            <th scope="col" className={`${th} w-[200px]`}>Etapa</th>
             <th scope="col" className={`${th} w-[138px]`} aria-sort={dateSort === "asc" ? "ascending" : dateSort === "desc" ? "descending" : "none"}>
               <button type="button" onClick={onToggleDateSort} className="inline-flex items-center gap-1.5 hover:text-text-primary">
                 Criado em
@@ -124,7 +126,9 @@ export default function LeadsTable({
                     onChange={(value) => onQualificationChange(lead.id, value)}
                   />
                 </td>
-                <td className={`${td} whitespace-nowrap text-[13px] font-medium leading-5 text-text-primary`}><StageLabel stage={lead.stage} /></td>
+                <td className={td}>
+                  <StageSelect value={lead.stage} leadTitle={lead.title} disabled={pending.has(lead.id)} onChange={(value) => onStageChange(lead.id, value)} />
+                </td>
                 <td className={`${td} whitespace-nowrap text-[13px] font-medium leading-5 text-admin-table-date`}>{formatDate(lead.created_at)}</td>
                 <td className={`${td} text-center`}>
                   <LeadStatusIcon status={lead.status} />

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { leadQualifications, leadStages, leadStatuses, type LeadQualification } from "@/lib/admin/crm/options";
+import { leadQualifications, leadStages, leadStatuses, type LeadQualification, type LeadStage } from "@/lib/admin/crm/options";
 import { templateContextFromLead } from "@/lib/admin/crm/templates";
 import type { AdminUserOption, LeadEmailRow, LeadNoteRow, LeadRow, MessageTemplate, TemplateChannel } from "@/lib/admin/crm/types";
 import { BULK_MAX_IDS } from "@/lib/admin/crm/validation";
@@ -218,13 +218,14 @@ export default function LeadsView({ leads, truncated, basePath, currentUid, curr
     return total;
   };
 
-  /** Troca a qualificação de 1 lead direto na lista (otimista, desfaz se falhar). */
-  const changeQualification = async (id: string, value: LeadQualification) => {
+  /** Troca a qualificação ou a etapa de 1 lead direto na lista (otimista, desfaz se falhar). */
+  const changeInline = async (id: string, field: "qualification" | "stage", value: LeadQualification | LeadStage) => {
+    if (pending.has(id)) return;
     setNotice(null);
     const previous = patches[id];
-    patchLeads([id], { qualification: value });
+    patchLeads([id], { [field]: value } as Partial<LeadRow>);
     setPending((p) => new Set(p).add(id));
-    const result = await callBulk({ ids: [id], action: "set_qualification", value });
+    const result = await callBulk({ ids: [id], action: `set_${field}`, value });
     setPending((p) => {
       const next = new Set(p);
       next.delete(id);
@@ -430,7 +431,8 @@ export default function LeadsView({ leads, truncated, basePath, currentUid, curr
                 onTogglePage={togglePage}
                 dateSort={filters.sort === "recent" ? "desc" : filters.sort === "oldest" ? "asc" : null}
                 onToggleDateSort={() => changeFilters({ ...filters, sort: filters.sort === "recent" ? "oldest" : "recent" })}
-                onQualificationChange={changeQualification}
+                onQualificationChange={(id, value) => changeInline(id, "qualification", value)}
+                onStageChange={(id, value) => changeInline(id, "stage", value)}
                 pending={pending}
                 onOpenDetails={setDetailsId}
                 onWhatsApp={(leadId) => setComposer({ kind: "whatsapp", leadId })}

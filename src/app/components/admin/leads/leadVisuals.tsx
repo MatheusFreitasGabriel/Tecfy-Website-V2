@@ -47,13 +47,34 @@ export function LeadStatusIcon({ status, className = "h-4 w-4" }: { status: Lead
   );
 }
 
-/** Nome da etapa com tooltip explicando o que ela significa. */
-export function StageLabel({ stage }: { stage: LeadStage }) {
+interface StageSelectProps {
+  value: LeadStage;
+  onChange: (value: LeadStage) => void;
+  disabled?: boolean;
+  /** Nome do lead, para o rótulo acessível. */
+  leadTitle: string;
+}
+
+/** Select da etapa (troca direto na lista, como a qualificação) + tooltip explicando a etapa. */
+export function StageSelect({ value, onChange, disabled, leadTitle }: StageSelectProps) {
   return (
-    <Tooltip label={`Etapa: ${leadStages.label(stage)}`} description={leadStages.hint(stage)}>
-      <span tabIndex={0} className="cursor-default rounded outline-none focus-visible:ring-2 focus-visible:ring-admin-accent">
-        {leadStages.label(stage)}
-      </span>
+    <Tooltip label={`Etapa: ${leadStages.label(value)}`} description={leadStages.hint(value)}>
+      <div className="relative inline-flex">
+        <select
+          value={value}
+          disabled={disabled}
+          aria-label={`Etapa de ${leadTitle}`}
+          onChange={(e) => leadStages.is(e.target.value) && onChange(e.target.value)}
+          className="h-7 cursor-pointer appearance-none rounded-lg bg-admin-badge pl-3 pr-7 text-xs font-medium leading-[18px] text-text-primary outline-none transition-opacity [color-scheme:dark] focus-visible:ring-2 focus-visible:ring-admin-accent disabled:cursor-wait disabled:opacity-60"
+        >
+          {leadStages.options.map((o) => (
+            <option key={o.value} value={o.value} className="bg-admin-card text-text-primary">
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <FaChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 h-2 w-2 -translate-y-1/2 opacity-70" />
+      </div>
     </Tooltip>
   );
 }
