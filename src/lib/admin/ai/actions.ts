@@ -167,7 +167,7 @@ function summarize(total: number, done: string[], failed: string[], one: string,
   };
 }
 
-const PARENT_TAGS = { deal: CRM_TAGS.deals, lead: CRM_TAGS.leads, contact: CRM_TAGS.contacts, company: CRM_TAGS.companies } as const;
+const PARENT_TAGS = { deal: CRM_TAGS.deals, lead: CRM_TAGS.leads, contact: CRM_TAGS.contacts, company: CRM_TAGS.companies, campaign: CRM_TAGS.campaigns, post: CRM_TAGS.marketing } as const;
 
 async function execute(payload: ActionPayload, ctx: ExecContext): Promise<Execution> {
   const { actor } = ctx;
@@ -225,7 +225,7 @@ async function execute(payload: ActionPayload, ctx: ExecContext): Promise<Execut
           tags.add(CRM_TAGS.deals);
         } else {
           await addNote(item.parent, item.id, item.text, actor);
-          tags.add({ leads: CRM_TAGS.leads, contacts: CRM_TAGS.contacts, companies: CRM_TAGS.companies }[item.parent]);
+          tags.add({ leads: CRM_TAGS.leads, contacts: CRM_TAGS.contacts, companies: CRM_TAGS.companies, campaigns: CRM_TAGS.campaigns, marketing_posts: CRM_TAGS.marketing }[item.parent]);
         }
         return item.label;
       });

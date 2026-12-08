@@ -364,6 +364,8 @@ export const taskParents = defineOptions([
   { value: "lead", label: "Lead" },
   { value: "contact", label: "Contato" },
   { value: "company", label: "Empresa" },
+  { value: "campaign", label: "Campanha" },
+  { value: "post", label: "Post" },
 ] as const);
 export type TaskParentType = (typeof taskParents.options)[number]["value"];
 
@@ -387,3 +389,152 @@ export const taskReminders = defineOptions([
   { value: "120", label: "2 horas antes" },
   { value: "1440", label: "1 dia antes" },
 ] as const);
+
+// ── Marketing: campanhas ─────────────────────────────────────────────────────
+
+/** Canal da campanha. `utm_source`/`utm_medium` sugeridos para o link rastreável (podem ser trocados). */
+export const campaignChannels = defineOptions([
+  { value: "google_ads", label: "Google Ads", hint: "Anúncios na pesquisa / display do Google." },
+  { value: "meta_ads", label: "Meta Ads", hint: "Anúncios no Instagram e Facebook." },
+  { value: "instagram", label: "Instagram orgânico", hint: "Posts, stories e bio, sem anúncio pago." },
+  { value: "linkedin", label: "LinkedIn", hint: "Posts e anúncios no LinkedIn." },
+  { value: "email", label: "E-mail marketing", hint: "Disparos para a base de contatos." },
+  { value: "whatsapp", label: "WhatsApp", hint: "Listas de transmissão e grupos." },
+  { value: "evento", label: "Evento", hint: "Feiras, palestras e encontros (use o QR Code)." },
+  { value: "indicacao", label: "Indicação", hint: "Programa de indicação / parceiros." },
+  { value: "outbound", label: "Prospecção ativa", hint: "Abordagem direta (ligação, mensagem, e-mail frio)." },
+  { value: "outro", label: "Outro" },
+] as const);
+export type CampaignChannel = (typeof campaignChannels.options)[number]["value"];
+
+/** UTM padrão por canal (o link da campanha já sai pronto). */
+export const CHANNEL_UTM: Record<CampaignChannel, { source: string; medium: string }> = {
+  google_ads: { source: "google", medium: "cpc" },
+  meta_ads: { source: "meta", medium: "paid_social" },
+  instagram: { source: "instagram", medium: "social" },
+  linkedin: { source: "linkedin", medium: "social" },
+  email: { source: "newsletter", medium: "email" },
+  whatsapp: { source: "whatsapp", medium: "messaging" },
+  evento: { source: "evento", medium: "offline" },
+  indicacao: { source: "indicacao", medium: "referral" },
+  outbound: { source: "outbound", medium: "outbound" },
+  outro: { source: "outro", medium: "other" },
+};
+
+/** Lead que chega por uma campanha deste canal recebe esta origem quando não tem outra. */
+export const CHANNEL_LEAD_SOURCE: Record<CampaignChannel, LeadSource> = {
+  google_ads: "google",
+  meta_ads: "instagram",
+  instagram: "instagram",
+  linkedin: "linkedin",
+  email: "outro",
+  whatsapp: "outro",
+  evento: "evento",
+  indicacao: "indicacao",
+  outbound: "prospeccao_ativa",
+  outro: "outro",
+};
+
+export const campaignObjectives = defineOptions([
+  { value: "leads", label: "Gerar leads", hint: "Trazer contatos novos interessados." },
+  { value: "vendas", label: "Vender", hint: "Fechar vendas de um produto ou oferta." },
+  { value: "lancamento", label: "Lançamento", hint: "Apresentar um produto ou plano novo." },
+  { value: "reconhecimento", label: "Reconhecimento de marca", hint: "Ser lembrado: alcance e audiência." },
+  { value: "reativacao", label: "Reativar a base", hint: "Voltar a falar com leads e clientes antigos." },
+] as const);
+export type CampaignObjective = (typeof campaignObjectives.options)[number]["value"];
+
+/**
+ * Situação da campanha. "Planejamento", "Pausada" e "Cancelada" são escolhidas na tela; as outras
+ * vêm das datas: antes do início = Agendada, no período = Ativa, depois do fim = Encerrada.
+ */
+export const campaignStatuses = defineOptions([
+  { value: "planejamento", label: "Planejamento", hint: "Em preparação. Ainda não foi liberada." },
+  { value: "agendada", label: "Agendada", hint: "Liberada, começa na data de início." },
+  { value: "ativa", label: "Ativa", hint: "No ar agora (dentro do período)." },
+  { value: "pausada", label: "Pausada", hint: "Parada por enquanto. O link continua registrando leads." },
+  { value: "encerrada", label: "Encerrada", hint: "O período terminou." },
+  { value: "cancelada", label: "Cancelada", hint: "Não vai acontecer (ou foi interrompida de vez)." },
+] as const);
+export type CampaignStatus = (typeof campaignStatuses.options)[number]["value"];
+
+/** O que a tela grava; o resto da situação vem das datas. */
+export const campaignManualStatuses = ["planejamento", "pausada", "cancelada"] as const;
+export type CampaignManualStatus = (typeof campaignManualStatuses)[number];
+
+export const campaignExpenseCategories = defineOptions([
+  { value: "midia", label: "Mídia paga", hint: "Verba de anúncios." },
+  { value: "criacao", label: "Criação", hint: "Design, vídeo, copy, fotos." },
+  { value: "ferramentas", label: "Ferramentas", hint: "Assinaturas e softwares." },
+  { value: "evento", label: "Evento", hint: "Estande, inscrição, viagem, brindes." },
+  { value: "comissao", label: "Comissão / indicação" },
+  { value: "outro", label: "Outro" },
+] as const);
+export type CampaignExpenseCategory = (typeof campaignExpenseCategories.options)[number]["value"];
+
+export const campaignLinkKinds = defineOptions([
+  { value: "criativo", label: "Criativo", hint: "Arte, vídeo ou texto do anúncio." },
+  { value: "anuncio", label: "Anúncio no ar", hint: "Link do anúncio / post publicado." },
+  { value: "briefing", label: "Briefing / documento" },
+  { value: "relatorio", label: "Relatório" },
+  { value: "outro", label: "Outro" },
+] as const);
+export type CampaignLinkKind = (typeof campaignLinkKinds.options)[number]["value"];
+
+// ── Marketing → Operacional (canais e posts) ─────────────────────────────────
+
+/** Rede social / meio de um canal do operacional. */
+export const marketingNetworks = defineOptions([
+  { value: "instagram", label: "Instagram" },
+  { value: "threads", label: "Threads" },
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "tiktok", label: "TikTok" },
+  { value: "youtube", label: "YouTube" },
+  { value: "x", label: "X (Twitter)" },
+  { value: "facebook", label: "Facebook" },
+  { value: "blog", label: "Blog" },
+  { value: "newsletter", label: "Newsletter" },
+  { value: "outro", label: "Outro" },
+] as const);
+export type MarketingNetwork = (typeof marketingNetworks.options)[number]["value"];
+
+/** De quem é o perfil. */
+export const marketingChannelKinds = defineOptions([
+  { value: "empresa", label: "Empresa" },
+  { value: "pessoal", label: "Pessoal" },
+] as const);
+export type MarketingChannelKind = (typeof marketingChannelKinds.options)[number]["value"];
+
+/** Situação do post (da ideia à publicação). */
+export const postStatuses = defineOptions([
+  { value: "ideia", label: "Ideia", hint: "Só a ideia, ainda sem roteiro." },
+  { value: "roteiro", label: "Roteiro", hint: "Roteiro / texto em produção." },
+  { value: "pronto", label: "Pronto", hint: "Conteúdo pronto, falta publicar." },
+  { value: "agendado", label: "Agendado", hint: "Programado na rede para a data planejada." },
+  { value: "publicado", label: "Publicado", hint: "No ar. 14 dias depois, colete as análises." },
+  { value: "descartado", label: "Descartado", hint: "Não vai ser publicado." },
+] as const);
+export type PostStatus = (typeof postStatuses.options)[number]["value"];
+
+/** Tipo de conteúdo do post. */
+export const postContentTypes = defineOptions([
+  { value: "video", label: "Vídeo" },
+  { value: "reels", label: "Reels / Short" },
+  { value: "carrossel", label: "Carrossel" },
+  { value: "imagem", label: "Imagem" },
+  { value: "texto", label: "Texto" },
+  { value: "story", label: "Story" },
+  { value: "artigo", label: "Artigo" },
+  { value: "live", label: "Live" },
+  { value: "enquete", label: "Enquete" },
+  { value: "outro", label: "Outro" },
+] as const);
+export type PostContentType = (typeof postContentTypes.options)[number]["value"];
+
+/** Formato de uma métrica extra do canal. */
+export const extraMetricFormats = defineOptions([
+  { value: "numero", label: "Número" },
+  { value: "percentual", label: "Percentual (%)" },
+  { value: "tempo", label: "Tempo (segundos)" },
+] as const);
+export type ExtraMetricFormat = (typeof extraMetricFormats.options)[number]["value"];

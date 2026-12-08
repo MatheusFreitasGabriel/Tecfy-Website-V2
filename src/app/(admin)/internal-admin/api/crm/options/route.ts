@@ -1,6 +1,9 @@
 import { hasValidAdminGate } from "@/lib/admin/gate";
 import { getAdminSession } from "@/lib/admin/session";
-import { getCachedCompanyOptions, getCachedContactOptions, getCachedDeals, getCachedLeads } from "@/lib/admin/crm/cache";
+import { getCachedCampaigns, getCachedCompanyOptions, getCachedContactOptions, getCachedDeals, getCachedLeads, getCachedMarketing } from "@/lib/admin/crm/cache";
+import { campaignStatus } from "@/lib/admin/crm/campaignValidation";
+import { brazilDayKey } from "@/lib/admin/crm/campaignMetrics";
+import { campaignChannels, campaignStatuses, postStatuses } from "@/lib/admin/crm/options";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +28,29 @@ export async function GET(request: Request) {
         options: deals
           .filter((d) => d.status === "em_andamento" || d.status === "pausada")
           .map((d) => ({ id: d.id, label: d.title, hint: [d.company?.name, d.contact?.name].filter(Boolean).join(" · ") || null })),
+      });
+    }
+    if (type === "campaigns") {
+      // Não arquivadas; ativas primeiro, depois as mais recentes.
+      const today = brazilDayKey(Date.now());
+      const rank: Record<string, number> = { ativa: 0, agendada: 1, pausada: 2, planejamento: 3, encerrada: 4, cancelada: 5 };
+      const list = (await getCachedCampaigns())
+        .filter((c) => !c.archived)
+        .map((c) => ({ c, status: campaignStatus(c, today) }))
+        .sort((a, b) => rank[a.status] - rank[b.status] || (b.c.start_date ?? b.c.created_at ?? "").localeCompare(a.c.start_date ?? a.c.created_at ?? ""));
+      return Response.json({
+        options: list.map(({ c, status }) => ({ id: c.id, label: c.name, hint: `${campaignChannels.label(c.channel)} · ${campaignStatuses.label(status)}` })),
+      });
+    }
+    if (type === "posts") {
+      // Posts não descartados de canais ativos; os mais recentes primeiro.
+      const { channels, posts } = await getCachedMarketing();
+      const names = new Map(channels.filter((c) => !c.archived).map((c) => [c.id, c.name]));
+      return Response.json({
+        options: posts
+          .filter((p) => p.status !== "descartado" && names.has(p.channel_id))
+          .sort((a, b) => (b.published_at ?? b.created_at ?? "").localeCompare(a.published_at ?? a.created_at ?? ""))
+          .map((p) => ({ id: p.id, label: p.title, hint: `${names.get(p.channel_id)} · ${postStatuses.label(p.status)}` })),
       });
     }
     if (type === "leads") {

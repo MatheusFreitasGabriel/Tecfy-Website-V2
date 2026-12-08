@@ -49,7 +49,7 @@ export const IMPORT_COLUMNS = [
   { field: "qualification", header: "Qualificação", group: "lead", options: leadQualifications.options },
   { field: "status", header: "Status", group: "lead", options: leadStatuses.options },
   { field: "source", header: "Origem", group: "lead", options: leadSources.options },
-  { field: "campaign", header: "Campanha", group: "lead" },
+  { field: "campaign", header: "Campanha", group: "lead", hint: "Código ou nome de uma campanha cadastrada (Marketing → Campanhas)." },
   { field: "estimated_value", header: "Valor estimado", group: "lead", hint: "R$ 12.000,00" },
   { field: "expected_close_date", header: "Previsão de fechamento", group: "lead", hint: "DD/MM/AAAA" },
   { field: "tags", header: "Tags", group: "lead", hint: "Separadas por vírgula (até 10)." },

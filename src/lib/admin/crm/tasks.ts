@@ -3,6 +3,7 @@ import { FieldPath, FieldValue, Timestamp, type DocumentReference, type Document
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { taskParents, taskRecurrences, taskTypes, type TaskParentType } from "./options";
 import {
+  CAMPAIGNS_COLLECTION,
   COMPANIES_COLLECTION,
   CONTACTS_COLLECTION,
   DEAL_HISTORY_SUBCOLLECTION,
@@ -17,6 +18,7 @@ import {
 import { brazilDateTime, type TaskData } from "./dealValidation";
 import { historyData } from "./history";
 import { systemNoteData } from "./notes";
+import { MKT_POSTS_COLLECTION } from "../marketing/types";
 import type { Actor } from "./leads";
 
 /**
@@ -53,6 +55,8 @@ const PARENT_COLLECTION: Record<TaskParentType, string> = {
   lead: LEADS_COLLECTION,
   contact: CONTACTS_COLLECTION,
   company: COMPANIES_COLLECTION,
+  campaign: CAMPAIGNS_COLLECTION,
+  post: MKT_POSTS_COLLECTION,
 };
 
 /** Nome exibido do vínculo a partir do documento. */
@@ -61,6 +65,8 @@ function parentLabel(type: TaskParentType, doc: DocumentSnapshot): string {
   if (type === "deal") return str(d.title) ?? "Negociação";
   if (type === "lead") return str(d.title) ?? str(d.lead_name) ?? "Lead";
   if (type === "contact") return str(d.name) ?? "Contato";
+  if (type === "campaign") return str(d.name) ?? "Campanha";
+  if (type === "post") return str(d.title) ?? "Post";
   return str(d.trade_name) ?? "Empresa";
 }
 
@@ -106,7 +112,7 @@ async function readParent(tx: Transaction, db: Firestore, parent: { type: TaskPa
   return snap.exists ? snap : null;
 }
 
-/** Registra a ação no histórico do vínculo (negociação: histórico; demais: observação automática). */
+/** Registra a ação no histórico do vínculo (negociação: histórico; lead/contato/empresa/campanha: observação automática). */
 function logToParent(tx: Transaction, parent: TaskParent | { type: TaskParentType; id: string } | null, parentSnap: DocumentSnapshot | null, title: string, description: string, actor: Actor, meta: Record<string, unknown> = {}) {
   if (!parent || !parentSnap) return;
   const ref = parentSnap.ref;
@@ -198,7 +204,7 @@ export async function listRecentDoneTasks(days = DONE_WINDOW_DAYS, limit = 2000)
 
 // ── Gravação ─────────────────────────────────────────────────────────────────
 
-function taskDocument(data: TaskData, parent: TaskParent | null, assignee: Actor, actor: Actor) {
+export function taskDocument(data: TaskData, parent: TaskParent | null, assignee: Actor, actor: Actor) {
   const now = FieldValue.serverTimestamp();
   return {
     deal_id: parent?.type === "deal" ? parent.id : null,

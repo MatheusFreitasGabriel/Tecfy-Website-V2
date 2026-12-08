@@ -9,6 +9,11 @@
  * companies/{id}  — empresa (cliente ou prospect).
  */
 import type {
+  CampaignChannel,
+  CampaignExpenseCategory,
+  CampaignLinkKind,
+  CampaignManualStatus,
+  CampaignObjective,
   TaskParentType,
   TaskRecurrenceFreq,
   CustomFieldType,
@@ -31,6 +36,7 @@ import type {
   SiteSection,
 } from "./options";
 import type { PriceChange, PromoInfo, SitePlan } from "@/lib/site/plans";
+import type { PostRow as MarketingPostRow } from "../marketing/types";
 
 export const PRODUCTS_COLLECTION = "products";
 export const CONTRACTS_COLLECTION = "contracts";
@@ -228,6 +234,9 @@ export interface LeadData {
   qualification: LeadQualification;
   status: LeadStatus;
   source: LeadSource | null;
+  /** Campanha cadastrada (Marketing → Campanhas). null = sem campanha. */
+  campaign_id: string | null;
+  /** Nome da campanha (ou texto livre dos leads antigos, sem `campaign_id`). */
   campaign: string | null;
   /** Valor estimado em centavos. */
   estimated_value_cents: number | null;
@@ -289,6 +298,8 @@ export interface LeadRow {
   qualification: LeadQualification;
   status: LeadStatus;
   source: LeadSource | null;
+  /** Campanha cadastrada; `campaign` sem id = texto livre antigo. */
+  campaign_id: string | null;
   campaign: string | null;
   /** Quem cadastrou o lead ("Website" para os do formulário). */
   created_by_name: string | null;
@@ -656,4 +667,146 @@ export interface ProductOption {
   /** Para sugerir o preço vigente (promoção / reajuste) ao registrar a venda. */
   promo: PromoInfo | null;
   price_change: PriceChange | null;
+}
+
+// ── Marketing: campanhas ─────────────────────────────────────────────────────
+
+/**
+ * campaigns/{id}           — campanha (cadastro, metas, orçamento, gastos e links ficam no próprio documento).
+ * campaigns/{id}/notes     — linha do tempo (observações + registros automáticos com o que mudou).
+ * campaign_slugs/{slug}    — código do link rastreável (utm_campaign) → campanha. Único; nunca apagado,
+ *                            então links antigos continuam funcionando depois de trocar o código.
+ * Leads apontam para a campanha com `campaign_id` (+ `campaign` = nome, para exibir) e, quando vêm
+ * do site, guardam os `utm` recebidos.
+ */
+export const CAMPAIGNS_COLLECTION = "campaigns";
+export const CAMPAIGN_SLUGS_COLLECTION = "campaign_slugs";
+
+export interface CampaignGoals {
+  leads: number | null;
+  /** Leads que viraram negociação. */
+  deals: number | null;
+  /** Vendas (contratos). */
+  sales: number | null;
+  /** Valor contratado (reais). */
+  revenue: number | null;
+}
+
+/** Gasto lançado na campanha (valor em reais). */
+export interface CampaignExpense {
+  id: string;
+  /** "AAAA-MM-DD". */
+  date: string;
+  amount: number;
+  category: CampaignExpenseCategory;
+  description: string;
+  created_by_name: string | null;
+}
+
+/** Criativo, anúncio, briefing ou relatório (link externo: Drive, Canva, Meta…). */
+export interface CampaignLink {
+  id: string;
+  kind: CampaignLinkKind;
+  label: string;
+  url: string;
+  created_by_name: string | null;
+}
+
+/** O que o formulário grava. */
+export interface CampaignData {
+  name: string;
+  /** Código do link (utm_campaign): minúsculas, números e hífen. */
+  slug: string;
+  channel: CampaignChannel;
+  objective: CampaignObjective;
+  description: string | null;
+  audience: string | null;
+  /** Produtos em foco (só leitura do catálogo). */
+  product_ids: string[];
+  owner_uid: string | null;
+  owner_name: string | null;
+  color: StageColor;
+  /** "AAAA-MM-DD" (null = ainda sem data). */
+  start_date: string | null;
+  end_date: string | null;
+  /** Orçamento planejado (reais). */
+  budget: number | null;
+  goals: CampaignGoals;
+  utm_source: string;
+  utm_medium: string;
+  /** Página de destino do link ("/" ou "/contato"). */
+  landing_path: string;
+}
+
+export interface Campaign extends CampaignData {
+  id: string;
+  /** null = segue as datas (agendada/ativa/encerrada). */
+  manual_status: CampaignManualStatus | null;
+  archived: boolean;
+  expenses: CampaignExpense[];
+  links: CampaignLink[];
+  /** Códigos antigos que continuam levando para esta campanha. */
+  slug_aliases: string[];
+  created_by_name: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+/** Números da campanha (calculados a partir dos leads, negociações e contratos). */
+export interface CampaignMetrics {
+  leads: number;
+  /** Qualificação morno/quente/venda certa. */
+  qualified: number;
+  /** Viraram negociação. */
+  deals: number;
+  /** Negociações em andamento/pausadas e o valor delas (centavos). */
+  open_deals: number;
+  pipeline_cents: number;
+  lost: number;
+  sales: number;
+  /** Mensalidade dos contratos recorrentes ativos (reais). */
+  mrr: number;
+  /** Implantação + único + mensalidade × fidelidade de cada venda (reais). */
+  contracted: number;
+  /** Gasto lançado (reais). */
+  spent: number;
+  /** Custo por lead / por venda (reais; null = sem gasto ou sem leads/vendas). */
+  cpl: number | null;
+  cac: number | null;
+  /** (valor contratado − gasto) / gasto. null = sem gasto. */
+  roi: number | null;
+  /** Leads por dia ("AAAA-MM-DD" em Brasília). */
+  by_day: Record<string, number>;
+  last_lead_at: string | null;
+}
+
+export interface CampaignRow extends Campaign {
+  metrics: CampaignMetrics;
+}
+
+/** Lead da campanha (tabela da página da campanha). */
+export interface CampaignLeadRow {
+  id: string;
+  title: string;
+  contact_name: string | null;
+  company_name: string | null;
+  stage: LeadStage;
+  qualification: LeadQualification;
+  status: LeadStatus;
+  entry: LeadEntry;
+  deal_id: string | null;
+  /** Situação da negociação (quando virou). */
+  deal_status: DealStatus | null;
+  sold: boolean;
+  created_at: string | null;
+}
+
+export interface CampaignDetail extends CampaignRow {
+  leads: CampaignLeadRow[];
+  /** Tarefas do planejamento (vínculo = esta campanha). */
+  tasks: TaskRow[];
+  notes: LeadNoteRow[];
+  product_names: { id: string; name: string }[];
+  /** Posts do operacional ligados à campanha (com o nome do canal). */
+  posts: (MarketingPostRow & { channel_name: string })[];
 }

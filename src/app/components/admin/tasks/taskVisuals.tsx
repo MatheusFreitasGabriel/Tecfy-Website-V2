@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   FaBell,
+  FaBullhorn,
+  FaPenNib,
   FaBuilding,
   FaCalendarDay,
   FaCircleCheck,
@@ -37,13 +39,15 @@ export const TASK_TYPE_ICON: Record<TaskType, Icon> = {
   proposta: FaFileSignature,
   outro: FaCalendarDay,
 };
-export const PARENT_ICON: Record<TaskParent["type"], Icon> = { deal: FaHandshake, lead: FaUserPlus, contact: FaUser, company: FaBuilding };
+export const PARENT_ICON: Record<TaskParent["type"], Icon> = { deal: FaHandshake, lead: FaUserPlus, contact: FaUser, company: FaBuilding, campaign: FaBullhorn, post: FaPenNib };
 
 /** Link para a tela do vínculo. */
 export function parentHref(basePath: string, parent: TaskParent): string {
   if (parent.type === "deal") return `${basePath}/negociacoes/${parent.id}`;
   if (parent.type === "lead") return `${basePath}/leads?lead=${encodeURIComponent(parent.id)}`;
   if (parent.type === "contact") return `${basePath}/contatos/${parent.id}`;
+  if (parent.type === "campaign") return `${basePath}/marketing/campanhas/${parent.id}`;
+  if (parent.type === "post") return `${basePath}/marketing/operacional/posts/${parent.id}`;
   return `${basePath}/empresas/${parent.id}`;
 }
 

@@ -7,7 +7,7 @@ import { crmResponses, guardRead } from "@/lib/admin/crm/routeHelpers";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const PARENT_TAGS = { deal: CRM_TAGS.deals, lead: CRM_TAGS.leads, contact: CRM_TAGS.contacts, company: CRM_TAGS.companies } as const;
+const PARENT_TAGS = { deal: CRM_TAGS.deals, lead: CRM_TAGS.leads, contact: CRM_TAGS.contacts, company: CRM_TAGS.companies, campaign: CRM_TAGS.campaigns, post: CRM_TAGS.marketing } as const;
 
 /** Tarefas da tela (abertas + concluídas nos últimos 60 dias), do cache do servidor. */
 export async function GET(request: Request) {

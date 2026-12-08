@@ -10,6 +10,7 @@ import ApiFeedbackModal from './ApiFeedbackModal';
 import { CONTACT_THANKS_SESSION_KEY } from '@/lib/contactThanksSession';
 import { useRouter } from 'next/navigation';
 import TurnstileWidget, { TurnstileWidgetHandle } from './TurnstileWidget';
+import { readUtm } from '@/lib/site/utm';
 
 type FormProps = {
   selectedPlan?: string | null;
@@ -68,6 +69,7 @@ export default function Form({ selectedPlan }: FormProps) {
       const requestData: LeadRequest = {
         ...formData,
         turnstile_token: turnstileToken as string,
+        utm: readUtm(),
       };
       const data = await insertLead(requestData);
       setResponseData(data);

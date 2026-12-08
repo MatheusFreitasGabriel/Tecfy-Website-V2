@@ -9,7 +9,7 @@ import type { PickerOption } from "@/lib/admin/crm/types";
  * requisições simultâneas são unificadas. Depois de criar um contato/empresa, `invalidate`
  * faz a próxima abertura buscar de novo (o servidor responde do cache dele).
  */
-export type OptionsType = "contacts" | "companies" | "deals" | "leads";
+export type OptionsType = "contacts" | "companies" | "deals" | "leads" | "campaigns" | "posts";
 
 interface Entry {
   options: PickerOption[] | null;
@@ -21,6 +21,8 @@ const state: Record<OptionsType, Entry> = {
   companies: { options: null, error: false },
   deals: { options: null, error: false },
   leads: { options: null, error: false },
+  campaigns: { options: null, error: false },
+  posts: { options: null, error: false },
 };
 const inflight: Partial<Record<OptionsType, Promise<void>>> = {};
 const listeners = new Set<() => void>();

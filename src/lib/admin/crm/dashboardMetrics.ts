@@ -12,6 +12,9 @@ export interface ContractLite {
   product_name: string;
   /** Nome da empresa (do cache de empresas), quando houver. */
   company_name: string | null;
+  /** Lead / negociação de origem (atribuição às campanhas). */
+  lead_id?: string | null;
+  deal_id?: string | null;
   /** Fidelidade mínima (meses); 0 = sem. */
   min_term_months: number;
   billing: ProductBilling;

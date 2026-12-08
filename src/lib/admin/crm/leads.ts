@@ -12,8 +12,9 @@ import {
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { ensureCnpjIndex, readCnpjIndex, writeCnpjIndex } from "./companyIndex";
 import { ensureEmailIndex, readEmailIndex, writeEmailIndex } from "./contactIndex";
-import { STARS_FROM_LEAD_QUALIFICATION, leadEntries, leadQualifications, leadSources, leadStages, leadStatuses } from "./options";
+import { CHANNEL_LEAD_SOURCE, STARS_FROM_LEAD_QUALIFICATION, campaignChannels, leadEntries, leadQualifications, leadSources, leadStages, leadStatuses } from "./options";
 import {
+  CAMPAIGNS_COLLECTION,
   COMPANIES_COLLECTION,
   CONTACTS_COLLECTION,
   DEALS_COLLECTION,
@@ -26,6 +27,7 @@ import {
   type PickerOption,
 } from "./types";
 import { systemNoteData } from "./notes";
+import { findCampaignIdByText } from "./campaigns";
 import { CONTACT_COMPANY_FROM_LEAD, CONTACT_COMPANY_NONE, type ParsedCreateLead, type ParsedLinkLead } from "./validation";
 
 export interface Actor {
@@ -91,6 +93,7 @@ function toLeadRow(doc: DocumentSnapshot, contacts: Map<string, DocumentSnapshot
     qualification: leadQualifications.is(d.qualification) ? d.qualification : "a_qualificar",
     status: leadStatuses.is(d.status) ? d.status : "novo",
     source: leadSources.is(d.source) ? d.source : legacy && d.origin === "website" ? "website" : null,
+    campaign_id: str(d.campaign_id),
     campaign: str(d.campaign),
     created_by_name: str(d.created_by_name) ?? (d.entry === "website" || d.origin === "website" ? "Website" : null),
     owner_uid: str(d.owner_uid),
@@ -220,10 +223,15 @@ export async function createManualLead(
   const leadRef = db.collection(LEADS_COLLECTION).doc(`m_${requestId}`);
   if (input.contact.mode === "new" && input.contact.data.email) await ensureEmailIndex(db, input.contact.data.email);
   if (input.company.mode === "new" && input.company.data.cnpj) await ensureCnpjIndex(db, input.company.data.cnpj);
+  // Campanha em texto (planilha/IA): vira a campanha cadastrada com esse código/nome, se houver.
+  const explicitCampaign = input.lead.campaign_id;
+  const campaignId = explicitCampaign ?? (input.lead.campaign ? await findCampaignIdByText(input.lead.campaign) : null);
 
   return db.runTransaction(async (tx) => {
     // 1. Leituras (toda leitura da transação vem antes das escritas).
     const already = await tx.get(leadRef);
+    const campaignSnap = campaignId ? await tx.get(db.collection(CAMPAIGNS_COLLECTION).doc(campaignId)) : null;
+    if (explicitCampaign && !campaignSnap?.exists) throw new MissingReferenceError();
     // Empresa "nova" com CNPJ já cadastrado → reaproveita a existente (CNPJ único).
     const cnpjOwner = input.company.mode === "new" && input.company.data.cnpj ? await readCnpjIndex(tx, db, input.company.data.cnpj) : null;
     if (already.exists) return { id: leadRef.id, created: false, contactReused: false };
@@ -277,9 +285,16 @@ export async function createManualLead(
       if (!contactPlan.reused && input.contact.data.email) writeEmailIndex(tx, db, input.contact.data.email, contactPlan.id, leadRef.id);
     }
 
-    // 4. Lead.
+    // 4. Lead (campanha: id + nome para exibir; texto sem campanha cadastrada fica como veio).
+    const campaign = campaignSnap?.exists
+      ? { campaign_id: campaignSnap.id, campaign: str(campaignSnap.get("name")) ?? input.lead.campaign }
+      : { campaign_id: null, campaign: input.lead.campaign };
+    const channel = campaignSnap?.exists && campaignChannels.is(campaignSnap.get("channel")) ? campaignSnap.get("channel") : null;
     tx.create(leadRef, {
       ...input.lead,
+      ...campaign,
+      // Lead sem origem informada herda a do canal da campanha.
+      ...(channel && !input.lead.source ? { source: CHANNEL_LEAD_SOURCE[channel as keyof typeof CHANNEL_LEAD_SOURCE] } : {}),
       owner_uid: owner.uid,
       owner_name: owner.name,
       entry: "manual",

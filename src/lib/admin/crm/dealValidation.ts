@@ -2,7 +2,7 @@
  * Validação de quadros, funis, negociações e tarefas (cliente e servidor — o servidor sempre revalida).
  * Módulo puro, sem Firebase.
  */
-import { customFieldTypes, dealStatuses, stageColors, taskParents, taskRecurrences, taskReminders, taskTypes, type DealStatus } from "./options";
+import { customFieldTypes, dealStatuses, stageColors, taskParents, taskRecurrences, taskReminders, taskTypes, type DealStatus, type TaskParentType } from "./options";
 import { MAX_CUSTOM_FIELDS, MAX_STAGES, type CustomField, type Pipeline, type PipelineStage, type TaskRecurrence } from "./types";
 import { parseCurrencyToCents, type FieldErrors, type Result } from "./validation";
 
@@ -399,7 +399,7 @@ export interface TaskForm {
 export interface TaskData {
   deal_id: string | null;
   /** Vínculo (negociação/lead/contato/empresa) — null = avulsa. */
-  parent?: { type: "deal" | "lead" | "contact" | "company"; id: string } | null;
+  parent?: { type: TaskParentType; id: string } | null;
   recurrence?: TaskRecurrence | null;
   remind_minutes?: number | null;
   title: string;

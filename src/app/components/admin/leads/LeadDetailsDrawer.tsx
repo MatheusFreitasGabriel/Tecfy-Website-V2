@@ -277,7 +277,18 @@ export default function LeadDetailsDrawer({
                   </span>
                 }
               />
-              {lead.campaign && <Info label="Campanha / referência" value={lead.campaign} />}
+              {lead.campaign_id ? (
+                <Info
+                  label="Campanha"
+                  value={
+                    <Link href={`${basePath}/marketing/campanhas/${lead.campaign_id}`} className="text-admin-accent hover:underline">
+                      {lead.campaign ?? "Ver campanha"}
+                    </Link>
+                  }
+                />
+              ) : (
+                lead.campaign && <Info label="Campanha (texto antigo)" value={lead.campaign} />
+              )}
               {lead.interest_plan && <Info label="Plano de interesse" value={lead.interest_plan.charAt(0).toUpperCase() + lead.interest_plan.slice(1)} />}
               {lead.estimated_value_cents !== null && <Info label="Valor estimado" value={formatCents(lead.estimated_value_cents)} />}
               {lead.expected_close_date && <Info label="Previsão de fechamento" value={formatCalendarDate(lead.expected_close_date)} />}

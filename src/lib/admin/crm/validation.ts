@@ -32,6 +32,12 @@ export interface LeadForm {
   qualification: string;
   status: string;
   source: string;
+  /** Campanha cadastrada (Marketing → Campanhas); "" = sem campanha. */
+  campaign_id?: string;
+  /**
+   * Texto da campanha (planilha / IA). O servidor procura uma campanha com esse código ou nome;
+   * sem nenhuma, fica guardado como texto livre (como nos leads antigos).
+   */
   campaign: string;
   /** Como digitado: "R$ 12.000,00". */
   estimated_value: string;
@@ -91,6 +97,7 @@ export const emptyLeadForm = (owner_uid = ""): LeadForm => ({
   qualification: "a_qualificar",
   status: "novo",
   source: "",
+  campaign_id: "",
   campaign: "",
   estimated_value: "",
   expected_close_date: "",
@@ -252,7 +259,9 @@ export function validateLeadForm(input: Partial<LeadForm>, ownerUids: string[]):
   const source = str(input.source);
   if (source && !leadSources.is(source)) errors.source = "Origem inválida.";
 
-  const campaign = clean(input.campaign);
+  const campaignId = str(input.campaign_id);
+  if (campaignId && !isId(campaignId)) errors.campaign_id = "Campanha inválida.";
+  const campaign = campaignId ? "" : clean(input.campaign);
   if (campaign.length > LIMITS.campaign) errors.campaign = `Use até ${LIMITS.campaign} caracteres.`;
 
   const cents = parseCurrencyToCents(str(input.estimated_value));
@@ -280,6 +289,7 @@ export function validateLeadForm(input: Partial<LeadForm>, ownerUids: string[]):
       qualification: input.qualification as LeadData["qualification"],
       status: input.status as LeadData["status"],
       source: source ? (source as LeadData["source"]) : null,
+      campaign_id: campaignId || null,
       campaign: optional(campaign),
       estimated_value_cents: cents,
       expected_close_date: optional(date),

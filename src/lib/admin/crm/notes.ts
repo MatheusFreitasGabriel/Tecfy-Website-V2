@@ -1,16 +1,17 @@
 import "server-only";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import { COMPANIES_COLLECTION, CONTACTS_COLLECTION, LEADS_COLLECTION, type LeadNoteRow } from "./types";
+import { CAMPAIGNS_COLLECTION, COMPANIES_COLLECTION, CONTACTS_COLLECTION, LEADS_COLLECTION, type LeadNoteRow } from "./types";
 import type { Actor } from "./leads";
+import type { MKT_POSTS_COLLECTION } from "../marketing/types";
 
 /**
- * Timeline de observações (leads, contatos e empresas): {coleção}/{id}/notes.
+ * Timeline de observações (leads, contatos, empresas e campanhas): {coleção}/{id}/notes.
  * Só acrescenta — não existe edição nem exclusão (registro histórico).
  * `kind: "system"` = registro automático (responsável, vínculo, dados alterados, retorno pelo site).
  */
 
-export type NotesParent = typeof LEADS_COLLECTION | typeof CONTACTS_COLLECTION | typeof COMPANIES_COLLECTION;
+export type NotesParent = typeof LEADS_COLLECTION | typeof CONTACTS_COLLECTION | typeof COMPANIES_COLLECTION | typeof CAMPAIGNS_COLLECTION | typeof MKT_POSTS_COLLECTION;
 export const NOTES_SUBCOLLECTION = "notes";
 
 export class LeadNotFoundError extends Error {}

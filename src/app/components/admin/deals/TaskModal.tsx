@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FaBuilding, FaHandshake, FaUser, FaUserPlus, FaXmark } from "react-icons/fa6";
+import { FaBuilding, FaBullhorn, FaHandshake, FaPenNib, FaUser, FaUserPlus, FaXmark } from "react-icons/fa6";
 import { taskParents, taskRecurrences, taskReminders, taskTypes, type TaskParentType } from "@/lib/admin/crm/options";
 import type { AdminUserOption, TaskRow } from "@/lib/admin/crm/types";
 import { validateTaskForm, type TaskForm } from "@/lib/admin/crm/dealValidation";
@@ -26,6 +26,8 @@ interface TaskModalProps {
   task?: TaskRow | null;
   /** Dia sugerido (AAAA-MM-DD), ex.: clique num dia do calendário. */
   defaultDate?: string | null;
+  /** Vínculo fixo que não é negociação (ex.: a campanha, aberto pela página dela). */
+  parent?: { type: TaskParentType; id: string; label: string } | null;
 }
 
 const timeOf = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
@@ -37,21 +39,21 @@ const PRESETS = [
   { label: "Em 3 dias", days: 3 },
   { label: "Próx. semana", days: 7 },
 ] as const;
-const OPTIONS_OF: Record<TaskParentType, OptionsType> = { deal: "deals", lead: "leads", contact: "contacts", company: "companies" };
-const PARENT_ICON = { deal: FaHandshake, lead: FaUserPlus, contact: FaUser, company: FaBuilding } as const;
+const OPTIONS_OF: Record<TaskParentType, OptionsType> = { deal: "deals", lead: "leads", contact: "contacts", company: "companies", campaign: "campaigns", post: "posts" };
+const PARENT_ICON = { deal: FaHandshake, lead: FaUserPlus, contact: FaUser, company: FaBuilding, campaign: FaBullhorn, post: FaPenNib } as const;
 
 /**
  * Tarefa: o que fazer, tipo, data/hora, responsável (qualquer usuário do painel), vínculo
  * (negociação, lead, contato, empresa ou avulsa), repetição e lembrete. Vai para o histórico do vínculo.
  */
-export default function TaskModal({ basePath, deal, admins, currentUid, onClose, onCreated, task = null, defaultDate = null }: TaskModalProps) {
+export default function TaskModal({ basePath, deal, admins, currentUid, onClose, onCreated, task = null, defaultDate = null, parent = null }: TaskModalProps) {
   const [today] = useState(() => Date.now());
-  const fixedParent = Boolean(deal) || Boolean(task);
-  const [parentLabel, setParentLabel] = useState<string | null>(task?.parent?.label ?? deal?.title ?? null);
+  const fixedParent = Boolean(deal) || Boolean(task) || Boolean(parent);
+  const [parentLabel, setParentLabel] = useState<string | null>(task?.parent?.label ?? deal?.title ?? parent?.label ?? null);
   const [form, setForm] = useState<TaskForm>(() => ({
     deal_id: deal?.id ?? "",
-    parent_type: task?.parent?.type ?? (deal ? "deal" : ""),
-    parent_id: task?.parent?.id ?? deal?.id ?? "",
+    parent_type: task?.parent?.type ?? (deal ? "deal" : (parent?.type ?? "")),
+    parent_id: task?.parent?.id ?? deal?.id ?? parent?.id ?? "",
     title: task?.title ?? "",
     type: task?.type ?? "follow_up",
     due_date: task ? brazilDate(Date.parse(task.due_at)) : (defaultDate ?? brazilDate(today + DAY)),
@@ -122,7 +124,7 @@ export default function TaskModal({ basePath, deal, admins, currentUid, onClose,
   return (
     <Modal
       title={task ? "Editar tarefa" : "Criar tarefa"}
-      description={fixedParent && parentLabel ? `Ligada a “${parentLabel}”. Fica registrada no histórico.` : "Ligue a uma negociação, lead, contato ou empresa — ou deixe avulsa."}
+      description={fixedParent && parentLabel ? `Ligada a “${parentLabel}”. Fica registrada no histórico.` : "Ligue a uma negociação, lead, contato, empresa ou campanha — ou deixe avulsa."}
       onClose={() => !saving && onClose()}
       widthClass="max-w-[640px]"
       closeStyle="boxed"

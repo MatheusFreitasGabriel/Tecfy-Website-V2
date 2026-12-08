@@ -4,6 +4,9 @@ import { getAdminDb } from "@/lib/firebaseAdmin";
 import { NOTIFICATIONS_COLLECTION, leadCreatedNotification, leadReturnedNotification } from "@/lib/admin/notifications";
 import { maskPhoneNumber } from "@/utils/masks";
 import { ensureEmailIndex, readEmailIndex, writeEmailIndex } from "./contactIndex";
+import { readCampaignBySlug } from "./campaigns";
+import type { UtmData } from "./campaignValidation";
+import { CHANNEL_LEAD_SOURCE } from "./options";
 import { systemNoteData } from "./notes";
 import { CONTACTS_COLLECTION, LEAD_NOTES_SUBCOLLECTION, LEAD_SCHEMA_VERSION, LEADS_COLLECTION } from "./types";
 
@@ -16,11 +19,15 @@ export interface WebsiteLeadInput {
   phone: string;
   /** "" = sem plano. */
   plan: string;
+  /** UTMs com que o visitante chegou ao site (link de campanha). */
+  utm?: UtmData | null;
 }
 
 export interface WebsiteLeadResult {
   /** true = a pessoa já era lead; o retorno foi registrado no lead existente. */
   returning: boolean;
+  /** Campanha reconhecida pelo utm_campaign (nome), quando houver. */
+  campaignName: string | null;
   leadId: string;
   planLabel: string;
 }
@@ -51,6 +58,9 @@ export async function registerWebsiteLead(input: WebsiteLeadInput): Promise<Webs
       // ── Leituras (diretas por id) ──
       const known = await readEmailIndex(tx, db, input.email);
       const latestLead = known?.latestLeadId ? await tx.get(leads.doc(known.latestLeadId)) : null;
+      // utm_campaign → campanha cadastrada (índice do código + campanha: leituras diretas).
+      const campaign = input.utm?.campaign ? await readCampaignBySlug(tx, db, input.utm.campaign) : null;
+      const via = campaign ? ` · via campanha "${campaign.name}"` : input.utm?.campaign ? ` · utm_campaign: ${input.utm.campaign}` : "";
 
       // ── Escritas ──
       const now = FieldValue.serverTimestamp();
@@ -59,12 +69,12 @@ export async function registerWebsiteLead(input: WebsiteLeadInput): Promise<Webs
         tx.create(
           latestLead.ref.collection(LEAD_NOTES_SUBCOLLECTION).doc(),
           systemNoteData(
-            `Entrou em contato novamente pelo site. Dados enviados: ${input.name} · ${input.email} · ${maskPhoneNumber(input.phone)} · interesse: ${planLabel}.`,
+            `Entrou em contato novamente pelo site. Dados enviados: ${input.name} · ${input.email} · ${maskPhoneNumber(input.phone)} · interesse: ${planLabel}${via}.`,
             { uid: null, name: "Website" },
           ),
         );
         tx.create(db.collection(NOTIFICATIONS_COLLECTION).doc(), leadReturnedNotification(latestLead.id, input.name, planLabel));
-        return { returning: true, leadId: latestLead.id, planLabel };
+        return { returning: true, leadId: latestLead.id, planLabel, campaignName: campaign?.name ?? null };
       }
 
       const leadRef = leads.doc();
@@ -100,9 +110,12 @@ export async function registerWebsiteLead(input: WebsiteLeadInput): Promise<Webs
         stage: "novo",
         qualification: "a_qualificar",
         status: "novo",
-        source: "website",
+        // Origem pelo canal da campanha (ex.: Instagram); sem campanha, "Website".
+        source: campaign ? CHANNEL_LEAD_SOURCE[campaign.channel] : "website",
         entry: "website",
-        campaign: null,
+        campaign_id: campaign?.id ?? null,
+        campaign: campaign?.name ?? null,
+        ...(input.utm ? { utm: input.utm } : {}),
         interest_plan: input.plan || null,
         estimated_value_cents: null,
         expected_close_date: null,
@@ -117,7 +130,7 @@ export async function registerWebsiteLead(input: WebsiteLeadInput): Promise<Webs
         updated_at: now,
       });
       tx.create(db.collection(NOTIFICATIONS_COLLECTION).doc(), leadCreatedNotification(leadRef.id, input.name, planLabel));
-      return { returning: false, leadId: leadRef.id, planLabel };
+      return { returning: false, leadId: leadRef.id, planLabel, campaignName: campaign?.name ?? null };
     },
     { maxAttempts: MAX_ATTEMPTS },
   );

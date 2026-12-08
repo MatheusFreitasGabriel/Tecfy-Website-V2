@@ -6,6 +6,7 @@ import Cta from "../components/public/global/Cta";
 import Footer from "../components/public/global/footer/Footer";
 import Header from "../components/public/global/Header";
 import CursorBlob from "../components/ui/CursorBlob";
+import UtmCapture from "../components/public/global/UtmCapture";
 
 /**
  * Layout do site público. Tudo que é "casca" do site institucional mora aqui
@@ -41,6 +42,7 @@ export default function PublicLayout({
       </Script>
 
       <CursorBlob />
+      <UtmCapture />
 
       <Header />
       <main>

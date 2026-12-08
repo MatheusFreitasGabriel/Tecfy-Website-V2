@@ -14,14 +14,22 @@ function relativePath(pathname: string, basePath: string): string {
   return pathname || "/";
 }
 
-function isActive(current: string, href: string): boolean {
+function matches(current: string, href: string): boolean {
   if (href === "/") return current === "/";
   return current === href || current.startsWith(`${href}/`);
+}
+
+/** Item da tela atual: o de endereço mais específico (ex.: /marketing/campanhas vence /marketing). */
+function activeHref(current: string): string | null {
+  let best: string | null = null;
+  for (const block of sidebarBlocks) for (const item of block.items) if (matches(current, item.href) && (!best || item.href.length > best.length)) best = item.href;
+  return best;
 }
 
 /** Navegação da sidebar, organizada em blocos (ex.: "Visão geral"). */
 export default function SidebarNav({ basePath }: { basePath: string }) {
   const current = relativePath(usePathname(), basePath);
+  const activeItem = activeHref(current);
 
   return (
     <nav aria-label="Menu do painel" className="flex w-full flex-col gap-7">
@@ -32,7 +40,7 @@ export default function SidebarNav({ basePath }: { basePath: string }) {
           <ul className="flex w-full flex-col gap-1">
             {block.items.map((item) => {
               const Icon = item.icon;
-              const active = isActive(current, item.href);
+              const active = item.href === activeItem;
               return (
                 <li key={item.href}>
                   <Link

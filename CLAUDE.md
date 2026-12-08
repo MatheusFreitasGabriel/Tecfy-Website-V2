@@ -124,7 +124,9 @@ Two route groups (group names don't appear in the URL):
    `useSearchParams` and passes it to `<Form selectedPlan={...}/>`.
 3. **Form submit** — `components/public/contato/Form.tsx`: validates client-side, then calls
    `insertLead()` (`services/leads/insertLead.ts`), which POSTs a `LeadRequest`
-   (`{ lead_name, lead_email, lead_phone, interest_plan, turnstile_token }`) to `/api/leads`.
+   (`{ lead_name, lead_email, lead_phone, interest_plan, turnstile_token, utm? }`) to `/api/leads`.
+   `utm` = the campaign link's `utm_*` params, captured by `<UtmCapture/>` (public layout) into
+   `localStorage` (`src/lib/site/utm.ts`, 30 days, last touch) — see "Marketing → Campanhas".
 4. **Success** — the form writes `{ lead_name, lead_email }` to `sessionStorage` under the key in
    `src/lib/contactThanksSession.ts` (`tecfy_contact_thanks`), then `router.push('/thanks')`.
 5. **Thank-you page** — `(public)/thanks/page.tsx` is **gated by that sessionStorage key**: if the
@@ -211,8 +213,8 @@ the 409 branch in `Form.tsx` is now unused).
   bytes (PDF / OOXML zip) and SHA-256 (dedupe per deal) on the server; downloads are 5-min signed URLs, logged in
   history. Bucket CORS: `scripts/storage-setup.mjs`. Queries here use equality filters only (no composite indexes).
 - **Tasks** (`crm/tasks.ts`, `/tarefas`, UI in `components/admin/tasks/`): a task links to a deal, lead, contact,
-  company or nothing (`parent_type/parent_id/parent_label`; legacy tasks only have `deal_id`). Every action is
-  logged on the parent (deal → `history`; lead/contact/company → system note), reading the parent inside the
+  company, campaign or nothing (`parent_type/parent_id/parent_label`; legacy tasks only have `deal_id`). Every action is
+  logged on the parent (deal → `history`; lead/contact/company/campaign → system note), reading the parent inside the
   transaction so nothing is written under a deleted parent. Recurrence: completing creates the next occurrence in
   the SAME transaction and stores `next_task_id` (double complete never duplicates); `nextOccurrence` keeps the
   Brasília time and jumps over long overdue periods. Screen data = `getCachedTasks()` (open tasks paged by doc id +
@@ -250,6 +252,50 @@ the 409 branch in `Form.tsx` is now unused).
   patching the snapshot (`siteSnapshot.ts` `patchPublishedPlan`, point reads in the tx). Won contracts store `promotion_id`/`list_price`.
   Product page "Visão geral" = pure `crm/productAnalytics.ts` (contracts + website leads where `interest_plan` == product name).
 - Don't seed or edit `products` data from scripts — the user manages the catalog through the Produtos screen.
+
+### Marketing → Campanhas (`/marketing/campanhas`)
+- Server: `crm/campaigns.ts` (writes), `crm/campaignViews.ts` (screen data), pure `crm/campaignValidation.ts` (form, slug, status
+  from dates, `trackingUrl`, expense/link/UTM parsing) and `crm/campaignMetrics.ts`; UI in `components/admin/campaigns/`; routes
+  `…/api/crm/campaigns` (POST create, idempotent `c_<uuid>`), `…/campaigns/[id]` (PATCH `campaign|status|expense|remove_expense|link|
+  remove_link|checklist`, DELETE only with zero leads), `…/[id]/notes`. Cache tag `crm-campaigns` (`getCachedCampaigns`).
+- `campaigns/{id}` holds the form + `expenses[]` (≤300) + `links[]` (≤40) in ONE doc (list needs spend without N reads); timeline
+  in `campaigns/{id}/notes` (system note with the diff on every change). `manual_status` = planejamento|pausada|cancelada|null; null
+  → status from dates (agendada/ativa/encerrada). New campaigns start in Planejamento. Archive instead of delete.
+- **Tracking link**: `slug` = `utm_campaign`, unique via `campaign_slugs/{slug}` → `{ campaign_id }`, never freed on rename (old
+  links keep working; `slug_aliases`). Public `<UtmCapture/>` stores `utm_*`; `/api/leads` sends `parseUtm(utm)` to
+  `registerWebsiteLead`, which resolves the slug with point reads in its transaction (`readCampaignBySlug`) and writes
+  `campaign_id`, `campaign` (name), `utm` and `source` from the channel (`CHANNEL_LEAD_SOURCE`).
+- Leads: `LeadForm.campaign_id` (selector in "Criar lead", options `GET …/api/crm/options?type=campaigns`); `LeadForm.campaign`
+  text (planilha/IA) is matched by slug/name in `createManualLead` (`findCampaignIdByText`), else kept as legacy free text.
+  `LeadRow.campaign` without `campaign_id` = old free-text value.
+- Metrics are computed from the existing caches (leads, deals, contracts — `ContractLite` carries `lead_id`/`deal_id`): a sale counts
+  for the campaign of the lead (contract.lead_id or deal.lead_id). "Valor contratado" = setup + one-time + monthly × fidelity;
+  ROI = (contracted − spent) / spent; CPL/CAC use the expenses.
+- Planning tasks are ordinary `tasks` with `parent_type: "campaign"` (shown in Tarefas too); "checklist padrão" creates 7 in one
+  transaction, once (`checklist_applied_at`).
+- The campaign page also lists the Operacional posts linked to it (`CampaignDetail.posts`, from `getCachedMarketing`).
+
+### Marketing → Operacional + Dashboard (`/marketing/operacional`, `/marketing`)
+- Code in `src/lib/admin/marketing/`: `types.ts`, pure `marketingValidation.ts` (forms, pt-BR number parsing "1,2 mil"/"3,4k", m:ss,
+  14-day `analysisState`) and `marketingMetrics.ts` (weeks, followers gained/lost, dashboard); server `channels.ts` (+ followers) and
+  `posts.ts`. UI in `components/admin/marketing/` (own SVG charts in `marketingCharts.tsx`). Routes `…/api/crm/marketing/{channels,
+  channels/[id],followers,posts,posts/[id],posts/[id]/notes}`. Everything is typed in by hand (no social-network APIs).
+- `marketing_channels` (a "folder": network, pessoal|empresa, handle, color, `follower_goal`, ≤8 `extra_metrics` defs) — archived, deleted
+  only with zero posts. `marketing_posts` (status ideia→roteiro→pronto→agendado→publicado|descartado, content type, pillar, hook/script/
+  caption/cta/hashtags, `campaign_id`, `metrics{}` fixed keys `POST_METRICS`, `extra_metrics{defId}`, `insights`, `metrics_collected_at`);
+  system note with the diff on every change (`marketing_posts/{id}/notes`). Published posts are never deleted. `marketing_followers`
+  doc id `<channel>_<AAAA-MM-DD>` (same day replaces): total + optional gained/lost; missing ones come from the difference of totals.
+- Cache `getCachedMarketing()` (tag `crm-marketing`) = channels + posts WITHOUT the long texts (`select`) + followers; the post page
+  reads the full doc directly (`getPost`).
+- **14-day alert** = task `tasks/pa_<postId>` (`parent_type: "post"`), created/re-dated/removed by `syncAnalysisTask` in the same
+  transaction as the post write (published + no metrics); `savePostMetrics` completes it the first time. Post page URL:
+  `/marketing/operacional/posts/[id]` (no channel in the path). Sidebar active item = longest matching href.
+- **Tarefas do marketing** (`/marketing/tarefas`, `MarketingTasksView`): pure `marketingSchedule.ts` (slots, compliance, on-time, overdue, streak,
+  heatmap, `planWeekDrafts`, built-in holidays). `marketing_channels.schedule` = `{ weekdays[7] (Mon→Sun, 0–5), mix{type: n/week} }` (null = no
+  goal; the CURRENT goal applies to all history). The calendar IS the posts (`planned_date`; published → `published_at`), no extra collection;
+  drag = `PATCH posts/[id] {planned_date}` (not for published), "Marcar postado" = `{publish:{date,time,url}}` → `publishPost` (creates the
+  14-day task). "Planejar semana" = `POST …/marketing/plan-week {week, preview?}` → "ideia" drafts with fixed ids `p_auto_<channel>_<day>_<n>`
+  (idempotent, ≤60). Custom special dates in `marketing_dates` (`…/marketing/dates` POST/DELETE, part of `getCachedMarketing`); holidays are code.
 
 ### AI assistant (`/assistente`)
 - Chat with Claude inside the admin (`src/lib/admin/ai/`, UI in `components/admin/assistant/`, routes `…/api/ai/*`). Server-only

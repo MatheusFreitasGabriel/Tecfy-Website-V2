@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { CRM_TAGS, invalidateCrm } from "@/lib/admin/crm/cache";
 import { registerWebsiteLead } from "@/lib/admin/crm/websiteLead";
+import { parseUtm } from "@/lib/admin/crm/campaignValidation";
 import { notifyNewWebsiteLead } from "@/lib/admin/notifyNewLead";
 import { getClientIp } from "@/lib/admin/requestContext";
 import { allowSiteSubmission } from "@/lib/siteRateLimit";
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
     } catch {
       return invalidInput();
     }
-    const { lead_name, lead_email, lead_phone, interest_plan, turnstile_token } = body;
+    const { lead_name, lead_email, lead_phone, interest_plan, turnstile_token, utm } = body;
 
     // 2. Validação
     if (typeof lead_name !== "string" || typeof lead_email !== "string" || typeof lead_phone !== "string" || typeof turnstile_token !== "string") {
@@ -76,6 +77,8 @@ export async function POST(request: Request) {
       email: lead_email.trim().toLowerCase(),
       phone: lead_phone.replace(/\D/g, ""),
       plan: trimmedPlan,
+      // Link de campanha (utm_*) com que o visitante chegou: opcional, só texto curto.
+      utm: parseUtm(utm),
     };
     let result;
     try {

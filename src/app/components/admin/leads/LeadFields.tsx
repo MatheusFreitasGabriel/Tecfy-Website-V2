@@ -1,21 +1,24 @@
 "use client";
 
 import { leadQualifications, leadSources, leadStages, leadStatuses } from "@/lib/admin/crm/options";
-import type { AdminUserOption } from "@/lib/admin/crm/types";
+import type { AdminUserOption, PickerOption } from "@/lib/admin/crm/types";
 import type { FieldErrors, LeadForm } from "@/lib/admin/crm/validation";
 import { maskCurrencyBRL, maskPhoneNumber } from "@/utils/masks";
 import { Field, Select, TextArea, TextInput } from "../form/Field";
 import TagsInput from "../form/TagsInput";
+import SearchableSelect from "../form/SearchableSelect";
 
 interface LeadFieldsProps {
   form: LeadForm;
   errors: FieldErrors;
   admins: AdminUserOption[];
+  /** Campanhas cadastradas (Marketing → Campanhas); null = carregando. */
+  campaigns: { options: PickerOption[] | null; error: boolean };
   set: <K extends keyof LeadForm>(key: K, value: LeadForm[K]) => void;
 }
 
 /** Campos do lead no modal "Criar lead". */
-export default function LeadFields({ form, errors, admins, set }: LeadFieldsProps) {
+export default function LeadFields({ form, errors, admins, campaigns, set }: LeadFieldsProps) {
   return (
     <div className="grid grid-cols-1 gap-x-4 gap-y-[18px] sm:grid-cols-2">
       <Field label="Nome do lead" required error={errors.title} className="sm:col-span-2">
@@ -94,13 +97,19 @@ export default function LeadFields({ form, errors, admins, set }: LeadFieldsProp
           />
         )}
       </Field>
-      <Field label="Campanha / referência" error={errors.campaign}>
+      <Field
+        label="Campanha"
+        error={errors.campaign_id}
+        hint={campaigns.error ? "Não foi possível carregar as campanhas." : campaigns.options?.length === 0 ? "Nenhuma campanha cadastrada (Marketing → Campanhas)." : undefined}
+      >
         {(p) => (
-          <TextInput
+          <SearchableSelect
             {...p}
-            value={form.campaign}
-            onChange={(e) => set("campaign", e.target.value)}
-            placeholder="Sem campanha vinculada"
+            options={(campaigns.options ?? []).map((c) => ({ value: c.id, label: c.hint ? `${c.label} · ${c.hint}` : c.label }))}
+            value={form.campaign_id ?? ""}
+            onChange={(value) => set("campaign_id", value)}
+            placeholder={campaigns.options ? "Sem campanha" : "Carregando..."}
+            searchPlaceholder="Buscar campanha"
           />
         )}
       </Field>

@@ -35,6 +35,10 @@ export const CRM_TAGS = {
   contracts: "crm-contracts",
   /** O que está publicado no site (retrato + publicações), visto pelo painel. */
   site: "crm-site",
+  /** Marketing → Campanhas (cadastro, gastos, links). */
+  campaigns: "crm-campaigns",
+  /** Marketing → Operacional (canais, posts sem textos longos, seguidores). */
+  marketing: "crm-marketing",
 } as const;
 export type CrmTag = (typeof CRM_TAGS)[keyof typeof CRM_TAGS];
 
@@ -53,7 +57,7 @@ export const companyTag = (id: string | null | undefined) => (id ? `crm-company-
  */
 const getCachedLeadsPage = unstable_cache(
   async (cursorKey: string) => listLeadsPage(cursorKey ? (JSON.parse(cursorKey) as LeadsCursor) : null),
-  ["crm-leads-page-v1"],
+  ["crm-leads-page-v2"],
   { tags: [CRM_TAGS.leads, CRM_TAGS.leadsList], revalidate: 3600 },
 );
 
@@ -274,6 +278,27 @@ export const getCachedContracts = unstable_cache(
     const names = new Map((companies?.companies ?? []).map((c) => [c.id, c.trade_name]));
     return contracts.map((c) => ({ ...c, company_name: c.company_id ? (names.get(c.company_id) ?? null) : null }));
   },
-  ["crm-contracts-lite-v2"],
+  ["crm-contracts-lite-v3"],
   { tags: [CRM_TAGS.contracts, CRM_TAGS.companies], revalidate: 3600 },
+);
+
+// ── Marketing: campanhas ────────────────────────────────────────────────────
+
+/** Campanhas (cadastro + gastos + links). Poucos documentos, uma leitura. */
+export const getCachedCampaigns = unstable_cache(async () => (await import("./campaigns")).listCampaigns(), ["crm-campaigns-v1"], {
+  tags: [CRM_TAGS.campaigns],
+  revalidate: 3600,
+});
+
+// ── Marketing: operacional ──────────────────────────────────────────────────
+
+/** Canais + posts (campos das listas) + registros de seguidores + datas especiais, numa peça só. */
+export const getCachedMarketing = unstable_cache(
+  async () => {
+    const [channels, posts, dates] = await Promise.all([import("../marketing/channels"), import("../marketing/posts"), import("../marketing/dates")]);
+    const [list, rows, followers, special] = await Promise.all([channels.listChannels(), posts.listPostRows(), channels.listFollowerEntries(), dates.listSpecialDates()]);
+    return { channels: list, posts: rows, followers, dates: special };
+  },
+  ["crm-marketing-v2"],
+  { tags: [CRM_TAGS.marketing], revalidate: 3600 },
 );

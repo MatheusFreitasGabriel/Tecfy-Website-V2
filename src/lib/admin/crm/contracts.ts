@@ -58,20 +58,23 @@ export async function listContracts(): Promise<Contract[]> {
 }
 
 /** Contratos para o Dashboard (com id, produto, empresa e fidelidade), já serializáveis. */
-export async function listContractsLite(): Promise<{ id: string; product_id: string; product_name: string; company_id: string | null; min_term_months: number; billing: Contract["billing"]; monthly_value: number; setup_value: number; one_time_value: number; status: ContractStatus; signed_at: string; cancelled_at: string | null }[]> {
+export async function listContractsLite(): Promise<{ id: string; product_id: string; product_name: string; company_id: string | null; lead_id: string | null; deal_id: string | null; min_term_months: number; billing: Contract["billing"]; monthly_value: number; setup_value: number; one_time_value: number; status: ContractStatus; signed_at: string; cancelled_at: string | null }[]> {
   const snap = await getAdminDb()
     .collection(CONTRACTS_COLLECTION)
-    .select(...CONTRACT_FIELDS, "company_id")
+    .select(...CONTRACT_FIELDS, "company_id", "deal_id")
     .get();
   return snap.docs.flatMap((doc) => {
     const c = toContract(doc);
     if (!c) return [];
     const company = doc.get("company_id");
+    const deal = doc.get("deal_id");
     return [{
       id: c.id,
       product_id: c.product_id,
       product_name: c.product_name || "Venda",
       company_id: typeof company === "string" && company ? company : null,
+      lead_id: c.lead_id || null,
+      deal_id: typeof deal === "string" && deal ? deal : null,
       min_term_months: c.billing === "unico" ? 0 : c.min_term_months,
       billing: c.billing,
       monthly_value: c.monthly_value,

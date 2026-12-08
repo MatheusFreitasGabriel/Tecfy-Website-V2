@@ -49,6 +49,7 @@ export default function CreateLeadModal({ basePath, admins, currentUid, onClose,
   // Buscas de contato/empresa: carregadas só agora (modal aberto), 1x por sessão da tela.
   const contacts = useCrmOptions(basePath, "contacts");
   const companies = useCrmOptions(basePath, "companies");
+  const campaigns = useCrmOptions(basePath, "campaigns");
   /**
    * Idempotência: o mesmo id acompanha as tentativas de salvar ESTE lead (reenvio após erro de rede
    * não duplica); um id novo é gerado depois que ele é salvo.
@@ -181,7 +182,7 @@ export default function CreateLeadModal({ basePath, admins, currentUid, onClose,
               <span className="text-xs font-medium leading-[18px] text-admin-text-hint">* Campos obrigatórios</span>
             </div>
 
-            <LeadFields form={form} errors={errors} admins={admins} set={set} />
+            <LeadFields form={form} errors={errors} admins={admins} campaigns={campaigns} set={set} />
 
             <p className="pt-2 text-xs font-medium leading-[18px] text-admin-text-hint">
               Data de criação e autor da captura registrados automaticamente.
